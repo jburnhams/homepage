@@ -139,3 +139,27 @@ def test_spinning_disk_use_is_steady_or_bursts(tmp_path: Path):
     assert not by[("copy-job", "/data/archive/2015")]["steady"]
     assert "database" not in [x["name"] for x in paths]  # only spinning disks are listed
     assert paths[0]["name"] == "indexer"  # steady users first: they are the ones to move
+
+
+def test_a_disk_busy_only_at_other_times_is_not_blamed_for_those_samples(tmp_path: Path):
+    # the SSD is busy in the first wait sample only, the spinning disk sdb in the other four; the database
+    # moves data on the SSD in all five, so only its first sample may count against it
+    ts = [stamp(m) for m in (50, 40, 30, 20, 10)]
+    rows = [f"{ts[0]},5,40,0,0,40,30,0,0,90,5,0,0,0,a,b"] + [f"{t},5,40,0,0,40,30,0,0,5,90,0,0,0,a,b" for t in ts[1:]]
+    dp = [f"{t},database.service,,nvme0n1,0,(whole service),0,30,cgroup" for t in ts] + [
+        f"{t},media-sync.service,,sdb,1,/data/archive,0,10,files" for t in ts[1:]
+    ]
+    make(tmp_path, rows, [], dp)
+    p = next(x for x in perfstats.summary(str(tmp_path), "1h", NOW, 32)["pressure"] if x["resource"] == "disk")
+    by = {x["name"]: x["share"] for x in p["who"]}
+    assert by["media-sync"] > by["database"]  # 40 vs 30; if the SSD counted at every sample it would be 40 vs 150
+
+
+def test_steady_use_in_the_last_hour_is_steady(tmp_path: Path):
+    ts = [stamp(m) for m in range(1, 55)]  # a spinning disk used throughout the hour, inside two clock hours
+    dp = [f"{t},indexer.service,,sdb,1,/data/imports,100,0,files" for t in ts]
+    dp += [f"{stamp(55)},copy-job,,sdb,1,/data/archive/2015,500,0,files"]  # one sample: a burst
+    make(tmp_path, calm(tuple(range(1, 56))), [], dp)
+    by = {x["name"]: x for x in perfstats.summary(str(tmp_path), "1h", NOW, 32)["disk_paths"]}
+    assert by["indexer"]["steady"]
+    assert not by["copy-job"]["steady"]

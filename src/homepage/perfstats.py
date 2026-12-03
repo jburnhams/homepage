@@ -211,7 +211,9 @@ def summary(
         main = {b["disk"] for b in busy if b["share"] >= 20}
         c: defaultdict[tuple[tuple[str, str], str], float] = defaultdict(float)
         for r in dp_rows:
-            if r["ts"] in hit and r["disk"] in main:
+            # busy at this row's own sample: another disk being busy at other times must not admit its traffic
+            i = idx.get(r["ts"])
+            if r["ts"] in hit and r["disk"] in main and i is not None and (cols[r["disk"] + "_util"][i] or 0) > 50:
                 c[(_name(r["unit"], r["label"]), r["dir"])] += (_num(r.get("read_mbs")) or 0) + (
                     _num(r.get("write_mbs")) or 0
                 )
@@ -249,7 +251,10 @@ def summary(
             write_gb=round(a["w"], 1),
             active_min=round(len(a["ts"]) * SAMPLE_S / 60),
             hours=len(a["hrs"]),
-            steady=len(a["hrs"]) >= max(3, 0.25 * all_hours),
+            # 3 hours, or a quarter of the hours seen; a 1 h window has too few clock hours for that, so there a
+            # quarter of the samples counts (a floor of 3 hours made every disk "Bursts" in the last hour)
+            steady=len(a["hrs"]) >= 3
+            or (len(a["ts"]) >= 0.25 * len(stamps) if all_hours < 3 else len(a["hrs"]) >= 0.25 * all_hours),
         )
         for k, a in agg.items()
         if a["r"] + a["w"] >= 0.5
