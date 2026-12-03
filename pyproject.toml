@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Landing page and status board of a small home server, and the login in front of its apps"
 requires-python = ">=3.11"
 dependencies = [
-    "strata-python>=0.2,<0.3",   # brings FastAPI, uvicorn and pydantic; while 0.x, cap below the next minor
+    "strata-python>=0.2.30,<0.3",   # brings FastAPI, uvicorn and pydantic; while 0.x, cap below the next minor
 ]
 
 [dependency-groups]
