@@ -16,6 +16,7 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -38,7 +39,8 @@ jobs:
           npm run build
           # dist/ is committed (the server runs without Node), so it must match a fresh build.
           git diff --exit-code -- dist
-      - name: Visual regression
+      - if: ${{ !cancelled() }}
+        name: Visual regression
         working-directory: web
         run: npx strata-visual
       - if: failure()
