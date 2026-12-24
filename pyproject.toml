@@ -2,7 +2,7 @@
 name = "homepage"
 version = "0.1.0"
 description = "Landing page and status board of a small home server, and the login in front of its apps"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
     "strata-python>=1.0.13,<1.1",   # brings FastAPI, uvicorn and pydantic; cap below the next minor
 ]
@@ -36,7 +36,7 @@ fail_under = 90
 
 [tool.ruff]
 line-length = 120
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "C4", "PT", "S"]
@@ -50,5 +50,5 @@ ignore = ["E501"]
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "3.11"
+pythonVersion = "3.13"
 typeCheckingMode = "strict"
