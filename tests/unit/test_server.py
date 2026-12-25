@@ -143,7 +143,9 @@ def test_strip_prefix_only_takes_a_whole_path_segment():
 
 def test_status_says_where_the_screen_viewer_is(tmp_path: Path):
     off = server.Status(str(tmp_path), str(tmp_path), str(tmp_path), runner=lambda _cmd, timeout=5: ("", 1))
-    on = server.Status(str(tmp_path), str(tmp_path), str(tmp_path), runner=lambda _cmd, timeout=5: ("", 1), screen="/_vnc")
+    on = server.Status(
+        str(tmp_path), str(tmp_path), str(tmp_path), runner=lambda _cmd, timeout=5: ("", 1), screen="/_vnc"
+    )
     assert off.get()["screen"] == ""
     assert on.get()["screen"] == "/_vnc"
 
