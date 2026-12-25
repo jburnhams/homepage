@@ -130,6 +130,7 @@ function Page({ data, poll }: { data: Data; poll: Poll }) {
         scope={data.system.uptime_s !== undefined ? `Up ${format.duration(data.system.uptime_s, { style: "parts" })}` : undefined}
         actions={
           <>
+            {data.files && <ButtonLink href="/_home/files">{data.files}</ButtonLink>}
             {data.screen && <ButtonLink href="/_home/screen">Screen</ButtonLink>}
             <ColorSchemeChoice compact />
             <PauseButton poll={poll} />

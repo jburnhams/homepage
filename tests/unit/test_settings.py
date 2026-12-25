@@ -4,6 +4,7 @@ import pytest
 from strata_python.testing import run_cli
 
 from homepage import cli, settings
+from homepage.settings import optional_folder, whole_number
 
 
 def test_defaults_are_generic():
@@ -37,3 +38,11 @@ def test_the_plain_page_shows_a_configured_job_and_disk(monkeypatch: pytest.Monk
     monkeypatch.setenv("HOMEPAGE_DISKS", "Everything | /")
     out = run_cli(cli.main, "print")
     assert "Everything" in out.stdout
+
+
+def test_the_shared_folder_is_optional_and_the_cache_size_a_number():
+    assert optional_folder("") == ""
+    assert optional_folder("Stuff | /srv/x") == "Stuff | /srv/x"
+    assert whole_number(" 20 ") == "20"
+    with pytest.raises(ValueError, match="whole number"):
+        whole_number("lots")

@@ -10,17 +10,19 @@ import os
 import threading
 import time
 from collections.abc import Awaitable, Callable, MutableMapping
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, PlainTextResponse
-from strata_python import web
+from strata_python import browse, streaming, web
 
 from . import __version__, collect, perfstats, render, resources, snippets
 from .settings import SETTINGS
 
 WEB_DIST = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web", "dist")
 PREFIX = "/_home"  # Caddy forwards /_home/* as well as /, the prefix is stripped here
+FILES = "/api/files"
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -57,11 +59,13 @@ class Status:
         jobs: list[tuple[str, str]] | None = None,
         disks: list[tuple[str, str]] | None = None,
         screen: str = "",
+        files: str = "",
     ) -> None:
         self.sites, self.state, self.repos, self.runner, self.ttl = sites, state, repos, runner, ttl
         self.sampler, self.hostname = sampler, hostname
         self.jobs, self.disks = jobs or [], disks
         self.screen = screen
+        self.files = files  # the shared folder's label, when there is one
         self._lock = threading.Lock()
         self._at = 0.0
         self._data: collect.Data | None = None
@@ -74,14 +78,29 @@ class Status:
                 self._at = time.monotonic()
             data = self._data
         # live numbers are never cached: the sampler already rate-limits itself
-        data = dict(data, hostname=self.hostname, screen=self.screen)
+        data = dict(data, hostname=self.hostname, screen=self.screen, files=self.files)
         if self.sampler:
             data["resources"] = self.sampler.snapshot()
         data["finding"] = render.finding(data)  # one definition, shared by the page and the JSON
         return data
 
 
-def create_app(status: Status, hostname: str, dist: str = WEB_DIST, perf: perfstats.Perf | None = None) -> FastAPI:
+@dataclass(frozen=True)
+class Shared:
+    """The folder the files page shows, and where what is made from it is kept."""
+
+    folder: str
+    cache: str
+    video_cache_bytes: int
+
+
+def create_app(
+    status: Status,
+    hostname: str,
+    dist: str = WEB_DIST,
+    perf: perfstats.Perf | None = None,
+    shared: Shared | None = None,
+) -> FastAPI:
     commit = web.source_commit(__file__)
     app = web.base_app("homepage", __version__, SETTINGS, commit=commit)
     web.add_error_handlers(app)
@@ -95,7 +114,9 @@ def create_app(status: Status, hostname: str, dist: str = WEB_DIST, perf: perfst
     @app.middleware("http")
     async def no_store(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:  # pyright: ignore[reportUnusedFunction]
         response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"  # a status board is never worth a stale copy
+        # a status board is never worth a stale copy; a file's picture or video segment says for itself
+        if not request.url.path.removeprefix(PREFIX).startswith(FILES):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.get("/healthz", response_class=PlainTextResponse, include_in_schema=False)
@@ -119,6 +140,10 @@ def create_app(status: Status, hostname: str, dist: str = WEB_DIST, perf: perfst
 
     if not os.path.isfile(os.path.join(dist, "index.html")):  # no build: the server-rendered page is the page
         app.add_api_route("/", plain, response_class=HTMLResponse, include_in_schema=False)
+    if shared:
+        cache = os.path.join(shared.cache, "video")
+        hls = streaming.OnDemandHls(cache, limit_bytes=shared.video_cache_bytes)
+        browse.add_browser(app, FILES, lambda: shared.folder, cache_dir=shared.cache, hls=hls)
     web.add_web(app, dist)
     app.add_middleware(StripPrefix)
     return app
