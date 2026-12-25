@@ -2,7 +2,7 @@
 // same user name and password a VNC client does, keeps neither, and wayvnc checks them.
 import * as React from "react";
 import type RFB from "@novnc/novnc";
-import { Button, Field, Input, Toggle } from "strata-react";
+import { Button, Field, Input, Textarea, Toggle } from "strata-react";
 import { connectScreen, KEY, keysFor } from "@/lib/vnc";
 
 type Phase = { name: "form"; error?: string } | { name: "connecting" | "connected" };
@@ -19,6 +19,7 @@ export function RemoteScreen({ path }: { path: string }) {
   const [phase, setPhase] = React.useState<Phase>({ name: "form" });
   const [credentials, setCredentials] = React.useState<Credentials | null>(null);
   const [held, setHeld] = React.useState<Modifier[]>([]);
+  const [typing, setTyping] = React.useState(false);
   const target = React.useRef<HTMLDivElement>(null);
   const frame = React.useRef<HTMLDivElement>(null);
   const typed = React.useRef<HTMLTextAreaElement>(null);
@@ -38,6 +39,7 @@ export function RemoteScreen({ path }: { path: string }) {
     const end = (error?: string) => {
       setCredentials(null);
       setHeld([]);
+      setTyping(false);
       setPhase({ name: "form", error });
     };
     const onConnect = () => {
@@ -122,9 +124,17 @@ export function RemoteScreen({ path }: { path: string }) {
       <div ref={frame} className={live ? "grid content-start gap-2 overflow-auto bg-background" : "hidden"}>
         <div role="toolbar" aria-label="Screen controls" className="flex flex-wrap items-center gap-2">
           {/* Opens a phone's or tablet's keyboard. With a mouse there is nothing to open: a real keyboard types already. */}
-          <Button className="hidden pointer-coarse:inline-flex" onClick={() => typed.current?.focus()}>
-            Keyboard
-          </Button>
+          <Toggle
+            label="Keyboard"
+            className="hidden pointer-coarse:inline-flex"
+            pressed={typing}
+            onChange={(on) => {
+              setTyping(on);
+              // Focus within the tap itself, or a phone will not raise its keyboard.
+              if (on) typed.current?.focus();
+              else toRemote();
+            }}
+          />
           {MODIFIERS.map((m) => (
             <Toggle key={m.key} label={m.label} pressed={held.includes(m.key)} onChange={(on) => hold(m.key, on)} />
           ))}
@@ -134,10 +144,13 @@ export function RemoteScreen({ path }: { path: string }) {
           {document.fullscreenEnabled && <Button onClick={() => void frame.current?.requestFullscreen()}>Full screen</Button>}
           <Button onClick={() => rfb.current?.disconnect()}>Disconnect</Button>
         </div>
-        <textarea
+        <Textarea
           ref={typed}
           aria-label="Type on the remote screen"
-          className="sr-only"
+          placeholder="Type here to send it to the screen"
+          rows={1}
+          // Out of sight until asked for, but always there so that the tap above can focus it.
+          className={typing ? "w-full" : "sr-only"}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
