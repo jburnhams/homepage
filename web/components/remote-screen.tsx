@@ -15,6 +15,14 @@ const MODIFIERS = [
 ] as const;
 type Modifier = (typeof MODIFIERS)[number]["key"];
 
+/**
+ * Let go of the modifiers. noVNC does not know about keys sent with `sendKey`, so it will not release them itself, and
+ * the machine would keep them down after we leave. Releasing one that is not held does nothing.
+ */
+function releaseModifiers(client: RFB) {
+  for (const m of MODIFIERS) client.sendKey(KEY[m.key], null, false);
+}
+
 export function RemoteScreen({ path }: { path: string }) {
   const [phase, setPhase] = React.useState<Phase>({ name: "form" });
   const [credentials, setCredentials] = React.useState<Credentials | null>(null);
@@ -61,7 +69,9 @@ export function RemoteScreen({ path }: { path: string }) {
     return () => {
       client.removeEventListener("disconnect", onDisconnect);
       rfb.current = null;
-      if (!closed) client.disconnect(); // noVNC logs an error for closing twice
+      if (closed) return; // noVNC logs an error for closing twice
+      releaseModifiers(client);
+      client.disconnect();
     };
   }, [credentials, path]);
 
@@ -73,7 +83,8 @@ export function RemoteScreen({ path }: { path: string }) {
   };
 
   // A button press takes focus from the desktop, so typing on a real keyboard would go nowhere: give it back.
-  const toRemote = () => rfb.current?.focus();
+  // With the typing field open it goes there instead, or the on-screen keyboard would close.
+  const toRemote = () => (typing ? typed.current : rfb.current)?.focus();
 
   /** A modifier is held down on the machine from the moment it is pressed, so it applies to clicks and typed keys too. */
   const hold = (modifier: Modifier, on: boolean) => {
@@ -132,7 +143,7 @@ export function RemoteScreen({ path }: { path: string }) {
               setTyping(on);
               // Focus within the tap itself, or a phone will not raise its keyboard.
               if (on) typed.current?.focus();
-              else toRemote();
+              else rfb.current?.focus();
             }}
           />
           {MODIFIERS.map((m) => (
@@ -141,8 +152,23 @@ export function RemoteScreen({ path }: { path: string }) {
           <Button onClick={() => tap(KEY.escape)}>Esc</Button>
           <Button onClick={() => tap(KEY.tab)}>Tab</Button>
           {/* iPhone Safari has no element full screen: no button that would do nothing */}
-          {document.fullscreenEnabled && <Button onClick={() => void frame.current?.requestFullscreen()}>Full screen</Button>}
-          <Button onClick={() => rfb.current?.disconnect()}>Disconnect</Button>
+          {document.fullscreenEnabled && <Button
+              onClick={() => {
+                void frame.current?.requestFullscreen();
+                toRemote();
+              }}
+            >
+              Full screen
+            </Button>}
+          <Button
+            onClick={() => {
+              if (!rfb.current) return;
+              releaseModifiers(rfb.current);
+              rfb.current.disconnect();
+            }}
+          >
+            Disconnect
+          </Button>
         </div>
         <Textarea
           ref={typed}
@@ -150,7 +176,7 @@ export function RemoteScreen({ path }: { path: string }) {
           placeholder="Type here to send it to the screen"
           rows={1}
           // Out of sight until asked for, but always there so that the tap above can focus it.
-          className={typing ? "w-full" : "sr-only"}
+          className={typing ? "min-h-0 w-full" : "sr-only"}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
