@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from strata_python import cli, web
 
 from . import __version__, perfstats, render, resources
-from .server import Status, create_app
+from .server import Shared, Status, create_app
 from .settings import SETTINGS, split_pair
 
 PORT = 8365
@@ -30,14 +30,26 @@ def _status(*, live: bool) -> tuple[Status, str, perfstats.Perf]:
         jobs=[split_pair(e) for e in SETTINGS.get_list("jobs")],
         disks=[split_pair(e) for e in SETTINGS.get_list("disks")],
         screen=SETTINGS.get("screen"),
+        files=split_pair(SETTINGS.get("files"))[0],
     )
     perf = perfstats.Perf(SETTINGS.get("perf"), mem_total_gb=lambda: resources.read_mem().get("total_kb", 0) / 1048576)
     return status, host, perf
 
 
+def _shared() -> Shared | None:
+    folder = split_pair(SETTINGS.get("files"))[1]
+    if not folder:
+        return None
+    return Shared(folder, SETTINGS.get("cache"), int(SETTINGS.get("video_cache_gb")) * 10**9)
+
+
 def _serve(host: str, port: int) -> None:
     status, hostname, perf = _status(live=True)
-    web.serve(create_app(status, hostname, perf=perf), ["--host", host, "--port", str(port)], default_port=PORT)
+    web.serve(
+        create_app(status, hostname, perf=perf, shared=_shared()),
+        ["--host", host, "--port", str(port)],
+        default_port=PORT,
+    )
 
 
 def _print(_args: argparse.Namespace) -> int:

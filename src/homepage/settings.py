@@ -35,6 +35,17 @@ def split_pair(entry: str) -> tuple[str, str]:
     return label.strip(), rest.strip()
 
 
+def optional_folder(value: str) -> str:
+    """`Label | /path`, or nothing."""
+    return disk_entry(value) if value.strip() else ""
+
+
+def whole_number(value: str) -> str:
+    if not value.strip().isdigit():
+        raise ValueError("must be a whole number")
+    return value.strip()
+
+
 def disk_entry(value: str) -> str:
     """`Label | /absolute/path`, the path with `~` expanded."""
     label, path = split_pair(pair(value))
@@ -54,6 +65,11 @@ SETTINGS = Settings(
         ListSetting("jobs", default=[], item=pair, sep=";"),
         # `Label | /path`; a path other than `/` is shown only while it is a mount point
         ListSetting("disks", default=["Root | /"], item=disk_entry, sep=";"),
+        # `Label | /path`: a folder the page lets you browse, download from and add to (never change); empty: no such page
+        Setting("files", default=lambda: "", normalise=optional_folder),
+        # thumbnails and converted video of that folder, and how much of the latter to keep
+        Setting("cache", default=lambda: os.path.join(HOME, ".cache/homepage"), normalise=absolute_path),
+        Setting("video_cache_gb", default=lambda: "20", normalise=whole_number),
         Setting("perf", default=lambda: os.path.join(HOME, ".local/share/perf-stats"), normalise=absolute_path),
     ],
 )

@@ -1,4 +1,4 @@
-// Builds dist/ (index.html, app.js, app.css, and the screen viewer in its own chunks, loaded only there).
+// Builds dist/ (index.html, app.js, app.css, and the screen viewer and files page in their own chunks, loaded only there).
 // dist/ is committed so the home server needs no Node.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";

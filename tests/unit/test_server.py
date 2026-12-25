@@ -89,6 +89,9 @@ def test_health_system_and_settings_come_from_strata_python(tmp_path: Path, live
             "disks",
             "perf",
             "screen",
+            "files",
+            "cache",
+            "video_cache_gb",
         }
 
 
@@ -156,3 +159,22 @@ def test_the_screen_setting_is_a_path_on_this_site(bad: str):
     assert url_path("") == ""
     with pytest.raises(ValueError, match="path"):
         url_path(bad)
+
+
+def test_the_shared_folder_is_served_under_the_prefix_and_its_files_may_be_cached(tmp_path: Path, live_app: LiveApp):
+    folder = tmp_path / "shared"
+    folder.mkdir()
+    (folder / "a.txt").write_text("hello")
+    st = server.Status(str(tmp_path), str(tmp_path), str(tmp_path), runner=silent, hostname="testhost", files="Stuff")
+    shared = server.Shared(str(folder), str(tmp_path / "cache"), 10**6)
+    app = server.create_app(st, "testhost", dist=str(tmp_path / "no-dist"), shared=shared)
+    with live_app(app) as base:
+        assert json.loads(get(base, "/_home/api/status")[2])["files"] == "Stuff"
+        assert [e["name"] for e in json.loads(get(base, "/_home/api/files")[2])["entries"]] == ["a.txt"]
+        with urllib.request.urlopen(base + "/_home/api/files/raw/a.txt") as r:
+            assert (r.read(), r.headers["Cache-Control"]) == (b"hello", "private, no-cache")
+
+
+def test_without_a_shared_folder_there_is_no_files_api(tmp_path: Path, live_app: LiveApp):
+    with live_app(make(tmp_path, str(tmp_path / "no-dist"))) as base:
+        assert get(base, "/_home/api/files")[0] == 404
