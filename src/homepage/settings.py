@@ -21,6 +21,14 @@ def pair(value: str) -> str:
     return f"{label.strip()} | {rest.strip()}"
 
 
+def url_path(value: str) -> str:
+    """A path on this site, such as `/_vnc`, or nothing. Never another host: the page sends a password to it."""
+    value = value.strip()
+    if value and (not value.startswith("/") or value.startswith("//")):
+        raise ValueError("must be a path starting with one `/`")
+    return value
+
+
 def split_pair(entry: str) -> tuple[str, str]:
     """`Label | value` -> (label, value), for an entry `pair` accepted."""
     label, _, rest = entry.partition("|")
@@ -39,6 +47,8 @@ SETTINGS = Settings(
         Setting("sites", default=lambda: os.path.join(HOME, ".config/caddy/sites"), normalise=absolute_path),
         Setting("state", default=lambda: os.path.join(HOME, ".local/state/app-refresh"), normalise=absolute_path),
         Setting("repos", default=lambda: os.path.join(HOME, "code/github"), normalise=absolute_path),
+        # the path the proxy forwards to the VNC server's WebSocket; empty turns the screen viewer off
+        Setting("screen", default=lambda: "", normalise=url_path),
         # written by perf-sample; absent -> the page says there is no history yet
         # `Label | systemd-user-unit`, one per job whose `<unit>.service` and `.timer` are shown (units that do not exist are skipped)
         ListSetting("jobs", default=[], item=pair, sep=";"),

@@ -21,6 +21,12 @@
 
 			import sites/*.caddy
 
+			# the screen viewer (optional): a VNC server's WebSocket listener, e.g. `wayvnc ... ws:127.0.0.1:5901`.
+			# It is behind the login above, and the VNC server still asks for its own password.
+			handle /_vnc {
+				reverse_proxy 127.0.0.1:5901
+			}
+
 			# the landing page and status board at / (the homepage app; /_home/* is its JSON, same service)
 			handle / {
 				reverse_proxy 127.0.0.1:8365

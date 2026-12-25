@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ColorSchemeChoice, DataTable, DataView, EmptyState, LineChart, Meter, Metric, MetricStrip, PageHeader, PauseButton, ScheduleTable, Skeleton, StaleNotice, SystemPanel, TableSkeleton, usePoll, type Column, type Poll, type ScheduleRow } from "strata-react";
+import { ButtonLink, ColorSchemeChoice, DataTable, DataView, EmptyState, LineChart, Meter, Metric, MetricStrip, PageHeader, PauseButton, ScheduleTable, Skeleton, StaleNotice, SystemPanel, TableSkeleton, usePoll, type Column, type Poll, type ScheduleRow } from "strata-react";
 import { Apps } from "@/components/apps";
 import { Memory } from "@/components/memory";
 import { OverTime } from "@/components/over-time";
@@ -130,6 +130,7 @@ function Page({ data, poll }: { data: Data; poll: Poll }) {
         scope={data.system.uptime_s !== undefined ? `Up ${format.duration(data.system.uptime_s, { style: "parts" })}` : undefined}
         actions={
           <>
+            {data.screen && <ButtonLink href="/_home/screen">Screen</ButtonLink>}
             <ColorSchemeChoice compact />
             <PauseButton poll={poll} />
           </>
