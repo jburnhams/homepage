@@ -2,7 +2,7 @@
 // same user name and password a VNC client does, keeps neither, and wayvnc checks them.
 import * as React from "react";
 import type RFB from "@novnc/novnc";
-import { Button, Field, Input, Toggle } from "strata-react";
+import { Button, Field, Input, Textarea, Toggle } from "strata-react";
 import { connectScreen, KEY, keysFor } from "@/lib/vnc";
 
 type Phase = { name: "form"; error?: string } | { name: "connecting" | "connected" };
@@ -15,10 +15,19 @@ const MODIFIERS = [
 ] as const;
 type Modifier = (typeof MODIFIERS)[number]["key"];
 
+/**
+ * Let go of the modifiers. noVNC does not know about keys sent with `sendKey`, so it will not release them itself, and
+ * the machine would keep them down after we leave. Releasing one that is not held does nothing.
+ */
+function releaseModifiers(client: RFB) {
+  for (const m of MODIFIERS) client.sendKey(KEY[m.key], null, false);
+}
+
 export function RemoteScreen({ path }: { path: string }) {
   const [phase, setPhase] = React.useState<Phase>({ name: "form" });
   const [credentials, setCredentials] = React.useState<Credentials | null>(null);
   const [held, setHeld] = React.useState<Modifier[]>([]);
+  const [typing, setTyping] = React.useState(false);
   const target = React.useRef<HTMLDivElement>(null);
   const frame = React.useRef<HTMLDivElement>(null);
   const typed = React.useRef<HTMLTextAreaElement>(null);
@@ -38,6 +47,7 @@ export function RemoteScreen({ path }: { path: string }) {
     const end = (error?: string) => {
       setCredentials(null);
       setHeld([]);
+      setTyping(false);
       setPhase({ name: "form", error });
     };
     const onConnect = () => {
@@ -59,7 +69,9 @@ export function RemoteScreen({ path }: { path: string }) {
     return () => {
       client.removeEventListener("disconnect", onDisconnect);
       rfb.current = null;
-      if (!closed) client.disconnect(); // noVNC logs an error for closing twice
+      if (closed) return; // noVNC logs an error for closing twice
+      releaseModifiers(client);
+      client.disconnect();
     };
   }, [credentials, path]);
 
@@ -70,14 +82,28 @@ export function RemoteScreen({ path }: { path: string }) {
     setCredentials({ username: String(form.get("username")), password: String(form.get("password")) });
   };
 
-  /** Press and release one key, with whatever modifiers are held down, which are then let go. */
+  // A button press takes focus from the desktop, so typing on a real keyboard would go nowhere: give it back.
+  // With the typing field open it goes there instead, or the on-screen keyboard would close.
+  const toRemote = () => (typing ? typed.current : rfb.current)?.focus();
+
+  /** A modifier is held down on the machine from the moment it is pressed, so it applies to clicks and typed keys too. */
+  const hold = (modifier: Modifier, on: boolean) => {
+    rfb.current?.sendKey(KEY[modifier], null, on);
+    setHeld((h) => (on ? [...h, modifier] : h.filter((x) => x !== modifier)));
+    toRemote();
+  };
+
+  /** Press and release keys sent from this page, then let go of any held modifier. */
   const press = (keys: number[]) => {
     const client = rfb.current;
     if (!client || keys.length === 0) return;
-    for (const m of held) client.sendKey(KEY[m], null, true);
     for (const k of keys) client.sendKey(k, null);
     for (const m of held) client.sendKey(KEY[m], null, false);
     if (held.length) setHeld([]);
+  };
+  const tap = (key: number) => {
+    press([key]);
+    toRemote();
   };
 
   const onTyped = (event: React.FormEvent<HTMLTextAreaElement>) => {
@@ -108,20 +134,49 @@ export function RemoteScreen({ path }: { path: string }) {
       )}
       <div ref={frame} className={live ? "grid content-start gap-2 overflow-auto bg-background" : "hidden"}>
         <div role="toolbar" aria-label="Screen controls" className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => typed.current?.focus()}>Keyboard</Button>
+          {/* Opens a phone's or tablet's keyboard. With a mouse there is nothing to open: a real keyboard types already. */}
+          <Toggle
+            label="Keyboard"
+            className="hidden pointer-coarse:inline-flex"
+            pressed={typing}
+            onChange={(on) => {
+              setTyping(on);
+              // Focus within the tap itself, or a phone will not raise its keyboard.
+              if (on) typed.current?.focus();
+              else rfb.current?.focus();
+            }}
+          />
           {MODIFIERS.map((m) => (
-            <Toggle key={m.key} label={m.label} pressed={held.includes(m.key)} onChange={(on) => setHeld((h) => (on ? [...h, m.key] : h.filter((x) => x !== m.key)))} />
+            <Toggle key={m.key} label={m.label} pressed={held.includes(m.key)} onChange={(on) => hold(m.key, on)} />
           ))}
-          <Button onClick={() => press([KEY.escape])}>Esc</Button>
-          <Button onClick={() => press([KEY.tab])}>Tab</Button>
+          <Button onClick={() => tap(KEY.escape)}>Esc</Button>
+          <Button onClick={() => tap(KEY.tab)}>Tab</Button>
           {/* iPhone Safari has no element full screen: no button that would do nothing */}
-          {document.fullscreenEnabled && <Button onClick={() => void frame.current?.requestFullscreen()}>Full screen</Button>}
-          <Button onClick={() => rfb.current?.disconnect()}>Disconnect</Button>
+          {document.fullscreenEnabled && <Button
+              onClick={() => {
+                void frame.current?.requestFullscreen();
+                toRemote();
+              }}
+            >
+              Full screen
+            </Button>}
+          <Button
+            onClick={() => {
+              if (!rfb.current) return;
+              releaseModifiers(rfb.current);
+              rfb.current.disconnect();
+            }}
+          >
+            Disconnect
+          </Button>
         </div>
-        <textarea
+        <Textarea
           ref={typed}
           aria-label="Type on the remote screen"
-          className="sr-only"
+          placeholder="Type here to send it to the screen"
+          rows={1}
+          // Out of sight until asked for, but always there so that the tap above can focus it.
+          className={typing ? "min-h-0 w-full" : "sr-only"}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
