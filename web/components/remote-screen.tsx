@@ -70,14 +70,27 @@ export function RemoteScreen({ path }: { path: string }) {
     setCredentials({ username: String(form.get("username")), password: String(form.get("password")) });
   };
 
-  /** Press and release one key, with whatever modifiers are held down, which are then let go. */
+  // A button press takes focus from the desktop, so typing on a real keyboard would go nowhere: give it back.
+  const toRemote = () => rfb.current?.focus();
+
+  /** A modifier is held down on the machine from the moment it is pressed, so it applies to clicks and typed keys too. */
+  const hold = (modifier: Modifier, on: boolean) => {
+    rfb.current?.sendKey(KEY[modifier], null, on);
+    setHeld((h) => (on ? [...h, modifier] : h.filter((x) => x !== modifier)));
+    toRemote();
+  };
+
+  /** Press and release keys sent from this page, then let go of any held modifier. */
   const press = (keys: number[]) => {
     const client = rfb.current;
     if (!client || keys.length === 0) return;
-    for (const m of held) client.sendKey(KEY[m], null, true);
     for (const k of keys) client.sendKey(k, null);
     for (const m of held) client.sendKey(KEY[m], null, false);
     if (held.length) setHeld([]);
+  };
+  const tap = (key: number) => {
+    press([key]);
+    toRemote();
   };
 
   const onTyped = (event: React.FormEvent<HTMLTextAreaElement>) => {
@@ -108,12 +121,15 @@ export function RemoteScreen({ path }: { path: string }) {
       )}
       <div ref={frame} className={live ? "grid content-start gap-2 overflow-auto bg-background" : "hidden"}>
         <div role="toolbar" aria-label="Screen controls" className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => typed.current?.focus()}>Keyboard</Button>
+          {/* Opens a phone's or tablet's keyboard. With a mouse there is nothing to open: a real keyboard types already. */}
+          <Button className="hidden pointer-coarse:inline-flex" onClick={() => typed.current?.focus()}>
+            Keyboard
+          </Button>
           {MODIFIERS.map((m) => (
-            <Toggle key={m.key} label={m.label} pressed={held.includes(m.key)} onChange={(on) => setHeld((h) => (on ? [...h, m.key] : h.filter((x) => x !== m.key)))} />
+            <Toggle key={m.key} label={m.label} pressed={held.includes(m.key)} onChange={(on) => hold(m.key, on)} />
           ))}
-          <Button onClick={() => press([KEY.escape])}>Esc</Button>
-          <Button onClick={() => press([KEY.tab])}>Tab</Button>
+          <Button onClick={() => tap(KEY.escape)}>Esc</Button>
+          <Button onClick={() => tap(KEY.tab)}>Tab</Button>
           {/* iPhone Safari has no element full screen: no button that would do nothing */}
           {document.fullscreenEnabled && <Button onClick={() => void frame.current?.requestFullscreen()}>Full screen</Button>}
           <Button onClick={() => rfb.current?.disconnect()}>Disconnect</Button>
