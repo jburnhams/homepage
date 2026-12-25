@@ -34,6 +34,11 @@ The "running commit" is what `app-refresh` records in `~/.local/state/app-refres
 
 The page needs https (or `localhost`): the browser only offers the cryptography the login uses on a secure connection. It asks for the same user name and password as a VNC client and stores neither.
 
+## Shared folder (optional)
+`homepage set files "Name | /path"` (and a restart) adds a button and a page, `/_home/files`, over that folder: browse, view and play, download, upload, new folders. Nothing already there can be changed, renamed or removed: there is no route for it, and an upload whose name is taken is saved as `name (2)`. Pictures a browser cannot show (HEIC, TIFF, camera raw) are converted, office documents become PDFs (LibreOffice), and video is converted by ffmpeg as it plays, at a quality that fits the connection (NVENC when there is a card). It is strata-python's [`browse`](https://github.com/jburnhams/strata-python) behind strata-react's `FileBrowser`. Thumbnails and converted video are kept in the `cache` setting (default `~/.cache/homepage`), the video at most `video_cache_gb` (default 20).
+
+The only guard is the proxy's login: whoever signs in can read the whole folder and add to it.
+
 ## Front end
 ```
 cd web && npm install

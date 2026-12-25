@@ -2,7 +2,7 @@
 // wide and phone, served from the committed production build (dist/). The handlers are the same
 // ones the unit tests use (tests/mocks.ts); the page is not told it is being tested.
 import { defineVisualConfig } from "strata-react/visual";
-import { failedUnits, handlers, noApps, screenOn, statusError, statusLoading } from "./tests/mocks";
+import { failedUnits, fileListing, filesOn, handlers, noApps, screenOn, statusError, statusLoading } from "./tests/mocks";
 
 export default defineVisualConfig({
   // The page deliberately draws in the system UI font (DESIGN.md: it is served from a home server and
@@ -30,6 +30,7 @@ export default defineVisualConfig({
           "failed-units": [failedUnits],
         },
       },
+      { name: "files", path: "/files", states: { listing: [filesOn, fileListing], off: [] } },
       // The viewer before connecting; a connected one needs a real VNC server.
       { name: "screen", path: "/screen", states: { login: [screenOn], off: [] } },
     ],
