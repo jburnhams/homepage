@@ -7,9 +7,11 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 
 from homepage import collect, perfstats, server
+from homepage.settings import url_path
 
 LiveApp = Callable[[FastAPI], AbstractContextManager[str]]
 
@@ -86,6 +88,7 @@ def test_health_system_and_settings_come_from_strata_python(tmp_path: Path, live
             "jobs",
             "disks",
             "perf",
+            "screen",
         }
 
 
@@ -136,3 +139,20 @@ def test_strip_prefix_only_takes_a_whole_path_segment():
 
     asyncio.run(go())
     assert seen == ["/", "/x", "/_homework", "/other"]
+
+
+def test_status_says_where_the_screen_viewer_is(tmp_path: Path):
+    off = server.Status(str(tmp_path), str(tmp_path), str(tmp_path), runner=lambda _cmd, timeout=5: ("", 1))
+    on = server.Status(
+        str(tmp_path), str(tmp_path), str(tmp_path), runner=lambda _cmd, timeout=5: ("", 1), screen="/_vnc"
+    )
+    assert off.get()["screen"] == ""
+    assert on.get()["screen"] == "/_vnc"
+
+
+@pytest.mark.parametrize("bad", ["vnc", "//elsewhere.example/ws", "wss://elsewhere.example/ws"])
+def test_the_screen_setting_is_a_path_on_this_site(bad: str):
+    assert url_path(" /_vnc ") == "/_vnc"
+    assert url_path("") == ""
+    with pytest.raises(ValueError, match="path"):
+        url_path(bad)

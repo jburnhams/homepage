@@ -29,6 +29,7 @@ def _status(*, live: bool) -> tuple[Status, str, perfstats.Perf]:
         hostname=host,
         jobs=[split_pair(e) for e in SETTINGS.get_list("jobs")],
         disks=[split_pair(e) for e in SETTINGS.get_list("disks")],
+        screen=SETTINGS.get("screen"),
     )
     perf = perfstats.Perf(SETTINGS.get("perf"), mem_total_gb=lambda: resources.read_mem().get("total_kb", 0) / 1048576)
     return status, host, perf

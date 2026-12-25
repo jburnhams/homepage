@@ -26,6 +26,14 @@ The "running commit" is what `app-refresh` records in `~/.local/state/app-refres
 - failed user units (red box), uptime, memory, load, and the disks in the `disks` setting (the root disk by default; any other path only while it is a mount point)
 - `/_home/api/status`: the same data as JSON; `/healthz`; and strata-python's shared `/_home/api/health`, `/_home/api/system` and `/_home/api/settings`
 
+## Screen viewer (optional)
+`/_home/screen` shows the machine's desktop in the browser with [noVNC](https://github.com/novnc/noVNC) (screen, keyboard and mouse or touch; no sound). It needs a VNC server with a WebSocket listener, here [wayvnc](https://github.com/any1/wayvnc), with password authentication on:
+1. Start wayvnc with its usual address plus a local WebSocket one: `wayvnc tcp:0.0.0.0:5900 ws:127.0.0.1:5901` (addresses given here replace the config file's).
+2. Forward `/_vnc` to it behind the login, as `caddy/Caddyfile` does, and reload Caddy.
+3. `homepage set screen /_vnc` and restart; a "Screen" button appears on the page.
+
+The page needs https (or `localhost`): the browser only offers the cryptography the login uses on a secure connection. It asks for the same user name and password as a VNC client and stores neither.
+
 ## Front end
 ```
 cd web && npm install
@@ -40,7 +48,7 @@ Design decisions and their reasons: `web/DESIGN.md`.
 bin/homepage serve [--port 8365]       # the server (uv run --locked homepage; the first run builds .venv)
 bin/homepage print                     # the plain page on stdout
 bin/homepage doctor                    # imports and the programs it needs (systemctl, git)
-bin/homepage set sites ~/x             # settings: sites, state, repos, jobs, disks, perf (also HOMEPAGE_SITES etc.)
+bin/homepage set sites ~/x             # settings: sites, state, repos, jobs, disks, perf, screen (also HOMEPAGE_SITES etc.)
 scripts/check                          # the gate: ruff, pyright strict, ty, tests with coverage
 ```
 Systemd data is read with `systemctl --user ...` (a fixed command list, nothing from the request reaches a shell), cached for 10 s however many people look.

@@ -13,6 +13,8 @@ export type Resources = {
 };
 export type Status = {
   generated: string; hostname: string; finding: string | null;
+  /** Where the desktop's VNC WebSocket is served; "" or absent when the viewer is off. */
+  screen?: string;
   apps: App[]; jobs: Job[]; failed: string[]; disks: Disk[];
   system: { uptime_s?: number; load?: [number, number, number] };
   resources?: Resources;

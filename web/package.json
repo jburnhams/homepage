@@ -15,6 +15,7 @@
     "test:visual:update": "npm run build && strata-visual --update"
   },
   "dependencies": {
+    "@novnc/novnc": "1.7.0",
     "@radix-ui/react-slot": "^1.2.0",
     "@tanstack/react-query": "^5.0.0",
     "class-variance-authority": "^0.7.1",
