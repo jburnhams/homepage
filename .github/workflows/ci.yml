@@ -28,7 +28,8 @@ jobs:
           # lockfile, ruff, ruff format, pyright strict, ty and the unit tests with coverage
           - name: Python checks and tests
             run: scripts/check
-          - name: Web dependencies and Chromium
+          - id: setup
+            name: Web dependencies and Chromium
             working-directory: web
             run: npm ci && npx playwright install --with-deps chromium
       - name: Web types, tests and build
@@ -39,7 +40,7 @@ jobs:
           npm run build
           # dist/ is committed (the server runs without Node), so it must match a fresh build.
           git diff --exit-code -- dist
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         name: Visual regression
         working-directory: web
         run: npx strata-visual
