@@ -3,6 +3,7 @@
 import * as React from "react";
 import type RFB from "@novnc/novnc";
 import { Button, Field, Input, Textarea, Toggle } from "strata-react";
+import { followClipboard } from "@/lib/clipboard";
 import { connectScreen, KEY, keysFor } from "@/lib/vnc";
 
 type Phase = { name: "form"; error?: string } | { name: "connecting" | "connected" };
@@ -28,6 +29,8 @@ export function RemoteScreen({ path }: { path: string }) {
   const [credentials, setCredentials] = React.useState<Credentials | null>(null);
   const [held, setHeld] = React.useState<Modifier[]>([]);
   const [typing, setTyping] = React.useState(false);
+  const [copied, setCopied] = React.useState<string | null>(null);
+  const [note, setNote] = React.useState("");
   const target = React.useRef<HTMLDivElement>(null);
   const frame = React.useRef<HTMLDivElement>(null);
   const typed = React.useRef<HTMLTextAreaElement>(null);
@@ -48,6 +51,8 @@ export function RemoteScreen({ path }: { path: string }) {
       setCredentials(null);
       setHeld([]);
       setTyping(false);
+      setCopied(null);
+      setNote("");
       setPhase({ name: "form", error });
     };
     const onConnect = () => {
@@ -63,12 +68,14 @@ export function RemoteScreen({ path }: { path: string }) {
       const { clean } = (event as CustomEvent<{ clean: boolean }>).detail;
       end(refused ?? (clean ? undefined : connected ? "The connection to the screen was lost." : "Could not reach the screen. Check that the VNC server is running."));
     };
+    const stopClipboard = followClipboard(client, setCopied);
     client.addEventListener("connect", onConnect);
     client.addEventListener("securityfailure", onRefused);
     client.addEventListener("disconnect", onDisconnect);
     return () => {
       client.removeEventListener("disconnect", onDisconnect);
       rfb.current = null;
+      stopClipboard();
       if (closed) return; // noVNC logs an error for closing twice
       releaseModifiers(client);
       client.disconnect();
@@ -103,6 +110,42 @@ export function RemoteScreen({ path }: { path: string }) {
   };
   const tap = (key: number) => {
     press([key]);
+    toRemote();
+  };
+
+  // The buttons are for browsers that only touch the clipboard on a click; `followClipboard` does what it can unasked.
+  const paste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      rfb.current?.clipboardPasteFrom(text);
+      setNote(text ? "Sent to the screen's clipboard. Paste it there as usual." : "Your clipboard has no text.");
+    } catch {
+      setNote("The browser did not allow reading your clipboard.");
+    }
+    toRemote();
+  };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNote("Copied to your clipboard.");
+    } catch {
+      setNote("The browser did not allow writing to your clipboard.");
+    }
+    toRemote();
+  };
+
+  /** Saves what is on the screen as a PNG, at the machine's resolution rather than the size drawn here. */
+  const screenshot = () => {
+    rfb.current?.toBlob((blob) => {
+      if (!blob) return setNote("Could not take a screenshot.");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      // 2026-12-26T08-52-35: sorts by time, and no colons, which Windows refuses in a file name.
+      link.download = `screen-${new Date().toISOString().slice(0, 19).replaceAll(":", "-")}.png`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setNote(`Saved ${link.download}.`);
+    }, "image/png");
     toRemote();
   };
 
@@ -151,6 +194,9 @@ export function RemoteScreen({ path }: { path: string }) {
           ))}
           <Button onClick={() => tap(KEY.escape)}>Esc</Button>
           <Button onClick={() => tap(KEY.tab)}>Tab</Button>
+          <Button onClick={() => void paste()}>Send clipboard</Button>
+          {copied !== null && <Button onClick={() => void copy(copied)}>Copy from screen</Button>}
+          <Button onClick={screenshot}>Screenshot</Button>
           {/* iPhone Safari has no element full screen: no button that would do nothing */}
           {document.fullscreenEnabled && <Button
               onClick={() => {
@@ -170,6 +216,9 @@ export function RemoteScreen({ path }: { path: string }) {
             Disconnect
           </Button>
         </div>
+        <p role="status" className="type-body-sm text-muted-foreground empty:hidden">
+          {note}
+        </p>
         <Textarea
           ref={typed}
           aria-label="Type on the remote screen"

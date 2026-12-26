@@ -27,7 +27,7 @@ The "running commit" is what `app-refresh` records in `~/.local/state/app-refres
 - `/_home/api/status`: the same data as JSON; `/healthz`; and strata-python's shared `/_home/api/health`, `/_home/api/system` and `/_home/api/settings`
 
 ## Screen viewer (optional)
-`/_home/screen` shows the machine's desktop in the browser with [noVNC](https://github.com/novnc/noVNC) (screen, keyboard and mouse or touch; no sound). It needs a VNC server with a WebSocket listener, here [wayvnc](https://github.com/any1/wayvnc), with password authentication on:
+`/_home/screen` shows the machine's desktop in the browser with [noVNC](https://github.com/novnc/noVNC) (screen, keyboard, mouse or touch, the text clipboard and screenshots; no sound). It needs a VNC server with a WebSocket listener, here [wayvnc](https://github.com/any1/wayvnc), with password authentication on:
 1. Start wayvnc with its usual address plus a local WebSocket one: `wayvnc tcp:0.0.0.0:5900 ws:127.0.0.1:5901` (addresses given here replace the config file's).
 2. Forward `/_vnc` to it behind the login, as `caddy/Caddyfile` does, and reload Caddy.
 3. `homepage set screen /_vnc` and restart; a "Screen" button appears on the page.

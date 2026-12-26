@@ -10,6 +10,10 @@ declare module "@novnc/novnc" {
     background: string;
     focus(): void;
     disconnect(): void;
+    /** Makes `text` the machine's clipboard. */
+    clipboardPasteFrom(text: string): void;
+    /** The machine's screen as last drawn, at its own size. */
+    toBlob(callback: (blob: Blob | null) => void, type?: string): void;
     sendKey(keysym: number, code: string | null, down?: boolean): void;
   }
 }
