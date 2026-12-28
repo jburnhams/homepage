@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 
 from homepage import collect, perfstats, server
-from homepage.settings import url_path
+from homepage.settings import url_path, web_url
 
 LiveApp = Callable[[FastAPI], AbstractContextManager[str]]
 
@@ -89,6 +89,7 @@ def test_health_system_and_settings_come_from_strata_python(tmp_path: Path, live
             "disks",
             "perf",
             "screen",
+            "games",
             "files",
             "cache",
             "video_cache_gb",
@@ -178,3 +179,22 @@ def test_the_shared_folder_is_served_under_the_prefix_and_its_files_may_be_cache
 def test_without_a_shared_folder_there_is_no_files_api(tmp_path: Path, live_app: LiveApp):
     with live_app(make(tmp_path, str(tmp_path / "no-dist"))) as base:
         assert get(base, "/_home/api/files")[0] == 404
+
+
+def test_status_says_where_the_games_site_is(tmp_path: Path):
+    off = server.Status(str(tmp_path), str(tmp_path), str(tmp_path), runner=lambda _cmd, timeout=5: ("", 1))
+    on = server.Status(
+        str(tmp_path),
+        str(tmp_path),
+        str(tmp_path),
+        runner=lambda _cmd, timeout=5: ("", 1),
+        games="https://games.example.com/",
+    )
+    assert off.get()["games"] == ""
+    assert on.get()["games"] == "https://games.example.com/"
+
+
+@pytest.mark.parametrize("bad", ["/games", "javascript:alert(1)", "https://", "games.example.com"])
+def test_the_games_setting_is_a_full_web_address(bad: str):
+    with pytest.raises(ValueError, match="full http"):
+        web_url(bad)

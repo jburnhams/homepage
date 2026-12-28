@@ -60,12 +60,14 @@ class Status:
         disks: list[tuple[str, str]] | None = None,
         screen: str = "",
         files: str = "",
+        games: str = "",
     ) -> None:
         self.sites, self.state, self.repos, self.runner, self.ttl = sites, state, repos, runner, ttl
         self.sampler, self.hostname = sampler, hostname
         self.jobs, self.disks = jobs or [], disks
         self.screen = screen
         self.files = files  # the shared folder's label, when there is one
+        self.games = games
         self._lock = threading.Lock()
         self._at = 0.0
         self._data: collect.Data | None = None
@@ -78,7 +80,7 @@ class Status:
                 self._at = time.monotonic()
             data = self._data
         # live numbers are never cached: the sampler already rate-limits itself
-        data = dict(data, hostname=self.hostname, screen=self.screen, files=self.files)
+        data = dict(data, hostname=self.hostname, screen=self.screen, files=self.files, games=self.games)
         if self.sampler:
             data["resources"] = self.sampler.snapshot()
         data["finding"] = render.finding(data)  # one definition, shared by the page and the JSON

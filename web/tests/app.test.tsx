@@ -4,12 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderWithStrata } from "strata-react/testing";
 import { App } from "@/src/app";
+import { gamesOn } from "./mocks";
 import { perf, perfUrl, server, status, statusUrl } from "./server";
 
 describe("the home server page", () => {
   it("shows the host, its default finding and every section", async () => {
     renderWithStrata(<App />);
     expect(await screen.findByRole("heading", { level: 1, name: "myhost" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Games" })).not.toBeInTheDocument();
     expect(screen.getByText(/All good: every app is up/)).toBeInTheDocument();
     for (const name of ["Resources", "Over time", "Top processes", "Apps", "Jobs", "Storage"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
@@ -23,6 +25,12 @@ describe("the home server page", () => {
     server.use(http.get(statusUrl, () => HttpResponse.json({ ...status, finding: "Disk Root is 93 % full." })));
     renderWithStrata(<App />);
     expect(await screen.findByText("Disk Root is 93 % full.")).toBeInTheDocument();
+  });
+
+  it("links to the games site only when there is one", async () => {
+    server.use(gamesOn);
+    renderWithStrata(<App />);
+    expect(await screen.findByRole("link", { name: "Games" })).toHaveAttribute("href", "https://games.example.com/");
   });
 
   it("gives each app a link with a word for its state and version", async () => {

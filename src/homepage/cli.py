@@ -30,6 +30,7 @@ def _status(*, live: bool) -> tuple[Status, str, perfstats.Perf]:
         jobs=[split_pair(e) for e in SETTINGS.get_list("jobs")],
         disks=[split_pair(e) for e in SETTINGS.get_list("disks")],
         screen=SETTINGS.get("screen"),
+        games=SETTINGS.get("games"),
         files=split_pair(SETTINGS.get("files"))[0],
     )
     perf = perfstats.Perf(SETTINGS.get("perf"), mem_total_gb=lambda: resources.read_mem().get("total_kb", 0) / 1048576)
