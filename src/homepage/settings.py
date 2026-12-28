@@ -7,6 +7,7 @@ and which disks to show. `jobs` and `disks` are lists of `Label | value` entries
 `# app:` line), `;`-separated in the environment. The defaults are generic: no jobs, and the root disk."""
 
 import os
+from urllib.parse import urlsplit
 
 from strata_python.settings import ListSetting, Setting, Settings, absolute_path
 
@@ -26,6 +27,14 @@ def url_path(value: str) -> str:
     value = value.strip()
     if value and (not value.startswith("/") or value.startswith("//")):
         raise ValueError("must be a path starting with one `/`")
+    return value
+
+
+def web_url(value: str) -> str:
+    """A full `https://` or `http://` address of another site, or nothing."""
+    value = value.strip()
+    if value and not (value.startswith(("https://", "http://")) and urlsplit(value).hostname):
+        raise ValueError("must be a full http:// or https:// address")
     return value
 
 
@@ -60,6 +69,8 @@ SETTINGS = Settings(
         Setting("repos", default=lambda: os.path.join(HOME, "code/github"), normalise=absolute_path),
         # the path the proxy forwards to the VNC server's WebSocket; empty turns the screen viewer off
         Setting("screen", default=lambda: "", normalise=url_path),
+        # where the games site is, on its own host; empty: no Games button
+        Setting("games", default=lambda: "", normalise=web_url),
         # written by perf-sample; absent -> the page says there is no history yet
         # `Label | systemd-user-unit`, one per job whose `<unit>.service` and `.timer` are shown (units that do not exist are skipped)
         ListSetting("jobs", default=[], item=pair, sep=";"),

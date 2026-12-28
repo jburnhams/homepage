@@ -131,6 +131,7 @@ function Page({ data, poll }: { data: Data; poll: Poll }) {
         actions={
           <>
             {data.files && <ButtonLink href="/_home/files">{data.files}</ButtonLink>}
+            {data.games && <ButtonLink href={data.games}>Games</ButtonLink>}
             {data.screen && <ButtonLink href="/_home/screen">Screen</ButtonLink>}
             <ColorSchemeChoice compact />
             <PauseButton poll={poll} />

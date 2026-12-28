@@ -17,6 +17,8 @@ export type Status = {
   screen?: string;
   /** The shared folder\'s label, when there is one: it has a page. */
   files?: string;
+  /** The games site's address; "" or absent when there is none. */
+  games?: string;
   apps: App[]; jobs: Job[]; failed: string[]; disks: Disk[];
   system: { uptime_s?: number; load?: [number, number, number] };
   resources?: Resources;

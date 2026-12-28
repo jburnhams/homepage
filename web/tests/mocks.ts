@@ -80,6 +80,7 @@ export const screenOn = http.get(statusUrl, () => HttpResponse.json({ ...status,
 export const statusLoading = http.get(statusUrl, () => new Promise<never>(() => {}));
 export const statusError = http.get(statusUrl, () => new HttpResponse(null, { status: 500 }));
 export const noApps = http.get(statusUrl, () => HttpResponse.json({ ...status, apps: [] }));
+export const gamesOn = http.get(statusUrl, () => HttpResponse.json({ ...status, games: "https://games.example.com/" }));
 export const filesOn = http.get(statusUrl, () => HttpResponse.json({ ...status, files: "Stuff" }));
 export const fileListing = http.get("/_home/api/files", () =>
   HttpResponse.json({
