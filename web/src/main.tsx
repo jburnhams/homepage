@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
-import { StrataQueryProvider, ThemeProvider } from "strata-react";
+import { StrataQueryProvider, ThemeProvider, startClientLog } from "strata-react";
 import { App } from "./app";
 
 // Its own chunk: only the screen page needs noVNC.
@@ -11,6 +11,9 @@ const FilesPage = React.lazy(() => import("./files").then((m) => ({ default: m.F
 
 // ThemeProvider owns the `.dark` class (system until a person chooses). The router is there for
 // DataTable, which keeps its sort in the URL; the page is served at /, so no base path.
+// Browser errors and slow or failed requests go to the site's one collector.
+startClientLog({ app: 'homepage' })
+
 createRoot(document.getElementById("root")!).render(
   <ThemeProvider>
     <StrataQueryProvider>
